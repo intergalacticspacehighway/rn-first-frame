@@ -59,6 +59,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         NSLog("BENCH wait returned %d", ok ? 1 : 0)
       case "main", "earlymain":
         surface.perform(NSSelectorFromString("startSynchronously"))
+      case "earlywait":
+        // Started in didFinishLaunching: wait for the JavaScript thread's first render and mount it now,
+        // before UIKit's first commit (which runs right after the scene connects).
+        surface.perform(NSSelectorFromString("mountFirstRenderSynchronously"))
+        BenchProbe.mark("rnFirstMountDone")
       case "overlap", "early", "earliest":
         // The JavaScript thread renders while UIKit finishes connecting the scene.
         // Right before the first frame is committed, wait for that render and mount it.

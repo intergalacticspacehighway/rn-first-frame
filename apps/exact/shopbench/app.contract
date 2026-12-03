@@ -1,0 +1,101 @@
+// ShopBench: the launch benchmark screen, the same as the React Native, NitroUI and UIKit versions.
+// Fixed sizes and colours on purpose: every version draws the same pixels.
+shape Category
+  id: string
+  emoji: string
+  label: string
+  tint: string
+
+shape Restaurant
+  id: string
+  name: string
+  emoji: string
+  cuisine: string
+  price: string
+  rating: string
+  reviews: string
+  eta: string
+  distance: string
+  tint: string
+  freeDelivery: bool
+  promo: string
+
+shape Tab
+  id: string
+  emoji: string
+  label: string
+
+shape Shop
+  categories: Category[]
+  restaurants: Restaurant[]
+  tabs: Tab[]
+
+component Shopbench
+  resource shop = shopData() as shape Shop
+  view
+    main testId="root" viewport-fit="cover" width="100%" height="100%" position="relative" background-color="#FFFFFF"
+      scroll id="content" position="absolute" inset=0
+        column padding="62px 0 118px 0"
+          // Header
+          row align-items="center" padding="0 16px 12px 16px"
+            column flex=1
+              text "Deliver to" font-size=13 color="#6B6B6B"
+              text "Home · 221B Baker Street ▾" font-size=17 font-weight=600 color="#111111" margin-top=2
+            row width=40 height=40 border-radius=20 background-color="#FF5A3C" justify-content="center" align-items="center"
+              text "JD" font-size=15 font-weight=700 color="#FFFFFF"
+          // Search
+          row align-items="center" margin="0 16px" padding="0 14px" height=44 border-radius=12 background-color="#F2F2F4"
+            text "🔍" font-size=15 margin-right=8
+            text "Search restaurants or dishes" font-size=15 color="#8A8A8E"
+          // Categories
+          scroll overflow-x="auto" overflow-y="hidden" flex-shrink=0
+            row padding="16px 12px"
+              for c in shop.categories key=c.id
+                column align-items="center" width=72 flex-shrink=0
+                  row width=56 height=56 border-radius=28 background-color=c.tint justify-content="center" align-items="center"
+                    text c.emoji font-size=26
+                  text c.label font-size=12 color="#333333" margin-top=6
+          // Promo
+          row align-items="center" margin="0 16px" padding=16 border-radius=16 background-color="#1F2A44"
+            column flex=1 align-items="flex-start"
+              text "50% off your first 3 orders" font-size=18 font-weight=700 color="#FFFFFF"
+              text "Use code HELLO50 at checkout. Up to $15 per order." font-size=13 color="#C9D1E3" margin-top=4
+              row margin-top=12 padding="8px 14px" border-radius=18 background-color="#FFD166"
+                text "Order now" font-size=14 font-weight=600 color="#1F2A44"
+            text "🛵" font-size=48 margin-left=12
+          // Section header
+          row justify-content="space-between" align-items="center" padding="24px 16px 8px 16px"
+            text "Popular near you" font-size=20 font-weight=700 color="#111111"
+            text "See all" font-size=15 color="#FF5A3C"
+          for r in shop.restaurants key=r.id
+            Card(r=r)
+      // Tab bar
+      row position="absolute" left=0 right=0 bottom=0 height=50 padding-bottom=34 background-color="#FAFAFA" border-top="1px solid #E5E5E5"
+        for t in shop.tabs key=t.id
+          column flex=1 align-items="center" justify-content="center"
+            text t.emoji font-size=20
+            text t.label font-size=11 margin-top=2 color=(t.id == "t1" ? "#FF5A3C" : "#8A8A8E") font-weight=(t.id == "t1" ? 600 : 400)
+
+component Card
+  props
+    r: Restaurant
+  view
+    column margin="12px 16px 0 16px" border-radius=16 background-color="#FFFFFF" border="1px solid #ECECEC" overflow="hidden"
+      column height=150 justify-content="center" align-items="center" background-color=r.tint position="relative"
+        text r.emoji font-size=64
+        if r.promo != ""
+          row position="absolute" top=12 left=12 padding="5px 10px" border-radius=12 background-color="#FFFFFF"
+            text r.promo font-size=12 font-weight=700 color="#E63946"
+        row position="absolute" top=10 right=10 width=34 height=34 border-radius=17 background-color="#FFFFFF" justify-content="center" align-items="center"
+          text "♡" font-size=18 color="#111111"
+      column padding=12
+        row align-items="center" justify-content="space-between"
+          text r.name flex=1 min-width=0 margin-right=8 font-size=17 font-weight=600 color="#111111" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+          row padding="3px 8px" border-radius=10 background-color="#EEF7EE"
+            text `★ ${r.rating}` font-size=13 font-weight=600 color="#1E7B34"
+        text `${r.cuisine} · ${r.price} · ${r.reviews} ratings` font-size=13 color="#6B6B6B" margin-top=4
+        row align-items="center" justify-content="space-between"
+          text `${r.eta} · ${r.distance}` font-size=13 color="#6B6B6B" margin-top=4
+          if r.freeDelivery
+            row padding="3px 8px" border-radius=8 background-color="#FFF1EC" margin-top=4
+              text "Free delivery" font-size=12 font-weight=600 color="#FF5A3C"

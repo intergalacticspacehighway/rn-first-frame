@@ -1,14 +1,24 @@
 
-// MARK: - Launch benchmark probe (identical copy in both apps)
-// After each Core Animation commit on the main run loop, it counts the views in the app's windows
-// and logs every change with its time since process start. After 4 s it appends one JSON line
-// to Documents/bench.jsonl. Install it from the app delegate's init, before any frame.
+// MARK: - Launch benchmark probe v3 (identical copy in every app)
+// Records each Core Animation commit during launch, with its time (ms from process start) and the visible
+// view count right after it:
+// - the app's first commit: UIKit runs it inside the block from -[UIApplication _firstCommitBlock];
+// - every later commit in UIKit's update sequence: a passive UIUpdateLink, .afterCATransactionCommit.
+// No other work while the app launches. After 4 s it appends one JSON line to Documents/bench.jsonl.
+// Check runs only (BENCH_SNAPSHOT=1, not timed): an image of the windows after each recorded commit.
 enum BenchProbe {
-  private static var startMs = 0.0
-  private static var events: [[Double]] = []
+  private static var startWallMs = 0.0
+  private static var anchorWallMs = 0.0
+  private static var anchorMonoMs = 0.0
   private static var marks: [String: Double] = [:]
-  private static var lastCount = -1
-  private static var observer: CFRunLoopObserver?
+  /// [ms from process start, visible views, source (0 = first commit, 1 = update link)]
+  private static var commits: [[Double]] = []
+  private static let lock = NSLock()
+  private static var updateLink: AnyObject?
+  private static let snapshots = ProcessInfo.processInfo.environment["BENCH_SNAPSHOT"] == "1"
+  private static let label = ProcessInfo.processInfo.environment["BENCH_LABEL"] ?? "run"
+  private static let window = 1000.0  // ms after the first commit to stop recording commits
+  private static var firstCommitMs = Double.infinity
 
   private static func wallMs() -> Double {
     var now = timeval()
@@ -16,7 +26,8 @@ enum BenchProbe {
     return Double(now.tv_sec) * 1000 + Double(now.tv_usec) / 1000
   }
 
-  private static func sinceStart() -> Double { wallMs() - startMs }
+  /// Monotonic time, as ms from process start.
+  static func sinceStart() -> Double { CACurrentMediaTime() * 1000 - anchorMonoMs + (anchorWallMs - startWallMs) }
 
   private static func countViews(_ view: UIView) -> Int {
     var n = 1
@@ -37,8 +48,6 @@ enum BenchProbe {
     return n
   }
 
-  private static let lock = NSLock()
-
   /// Records the first time `name` happens. Thread-safe.
   static func mark(_ name: String) {
     let t = sinceStart()
@@ -47,50 +56,99 @@ enum BenchProbe {
     lock.unlock()
   }
 
+  private static func recordCommit(source: Double) {
+    let t = sinceStart()
+    let n = countAllWindows()
+    commits.append([(t * 100).rounded() / 100, Double(n), source])
+    if snapshots { snapshot("commit\(commits.count)") }
+  }
+
   static func install() {
     var info = kinfo_proc()
     var size = MemoryLayout<kinfo_proc>.stride
     var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
     sysctl(&mib, 4, &info, &size, nil, 0)
-    startMs = Double(info.kp_proc.p_starttime.tv_sec) * 1000 + Double(info.kp_proc.p_starttime.tv_usec) / 1000
+    startWallMs = Double(info.kp_proc.p_starttime.tv_sec) * 1000 + Double(info.kp_proc.p_starttime.tv_usec) / 1000
+    // Anchor the monotonic clock to the wall clock once, bracketed.
+    let mono1 = CACurrentMediaTime() * 1000
+    anchorWallMs = wallMs()
+    let mono2 = CACurrentMediaTime() * 1000
+    anchorMonoMs = (mono1 + mono2) / 2
     mark("probeLoaded")
-
-    // Order 2000500: after Core Animation's commit observer (2000000), so we see what was just committed.
-    let activities = CFRunLoopActivity.beforeWaiting.rawValue | CFRunLoopActivity.exit.rawValue
-    observer = CFRunLoopObserverCreateWithHandler(kCFAllocatorDefault, activities, true, 2_000_500) { _, _ in
-      let n = countAllWindows()
-      if n != lastCount {
-        lastCount = n
-        events.append([(sinceStart() * 100).rounded() / 100, Double(n)])
-      }
-    }
-    CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
-
-    let center = NotificationCenter.default
-    center.addObserver(forName: UIApplication.didFinishLaunchingNotification, object: nil, queue: nil) { _ in
-      mark("didFinishLaunching")
-    }
-    center.addObserver(forName: UIScene.willConnectNotification, object: nil, queue: nil) { _ in
-      mark("sceneWillConnect")
-    }
-    center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { _ in
-      mark("didBecomeActive")
-    }
-    // React Native only: posted on the JavaScript thread right after the bundle has run.
-    center.addObserver(forName: Notification.Name("RCTInstanceDidLoadBundle"), object: nil, queue: nil) { _ in
-      mark("rnBundleLoaded")
-    }
+    hookFirstCommit()
     DispatchQueue.main.asyncAfter(deadline: .now() + 4) { flush() }
   }
 
+  private static func startUpdateLink() {
+    guard #available(iOS 18.0, *) else { return }
+    guard updateLink == nil,
+      let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first
+    else { return }
+    let link = UIUpdateLink(windowScene: scene)
+    link.addAction(to: .afterCATransactionCommit) { link, _ in
+      if sinceStart() > firstCommitMs + window {
+        link.isEnabled = false
+        return
+      }
+      recordCommit(source: 1)
+    }
+    link.isEnabled = true
+    updateLink = link
+  }
+
+  /// Wraps the block from `-[UIApplication _firstCommitBlock]`: the app's first commit happens inside it.
+  private static func hookFirstCommit() {
+    let selector = NSSelectorFromString("_firstCommitBlock")
+    guard let method = class_getInstanceMethod(UIApplication.self, selector) else {
+      mark("noFirstCommitHook")
+      return
+    }
+    typealias Getter = @convention(c) (AnyObject, Selector) -> AnyObject?
+    typealias VoidBlock = @convention(block) () -> Void
+    let original = unsafeBitCast(method_getImplementation(method), to: Getter.self)
+    let replacement: @convention(block) (AnyObject) -> AnyObject? = { app in
+      guard let block = original(app, selector) else { return nil }
+      let firstCommit = unsafeBitCast(block, to: VoidBlock.self)
+      let wrapped: VoidBlock = {
+        startUpdateLink()
+        firstCommit()
+        firstCommitMs = sinceStart()
+        recordCommit(source: 0)
+      }
+      return wrapped as AnyObject
+    }
+    method_setImplementation(method, imp_implementationWithBlock(replacement))
+  }
+
+  /// Check runs only: renders the app's windows, in window-level order, to Documents/<label>-<name>.png.
+  private static func snapshot(_ name: String) {
+    let windows = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .flatMap { $0.windows }
+      .filter { !$0.isHidden }
+      .sorted { $0.windowLevel < $1.windowLevel }
+    let image = UIGraphicsImageRenderer(bounds: UIScreen.main.bounds).image { context in
+      for window in windows {
+        context.cgContext.saveGState()
+        context.cgContext.translateBy(x: window.frame.origin.x, y: window.frame.origin.y)
+        window.layer.render(in: context.cgContext)
+        context.cgContext.restoreGState()
+      }
+    }
+    if let data = image.pngData(), let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+      try? data.write(to: dir.appendingPathComponent("\(label)-\(name).png"))
+    }
+  }
+
   private static func flush() {
-    if let observer { CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes) }
-    observer = nil
+    if snapshots { snapshot("final") }
     let line: [String: Any] = [
-      "label": ProcessInfo.processInfo.environment["BENCH_LABEL"] ?? "",
+      "label": label,
+      "pid": Int(getpid()),
       "final": countAllWindows(),
+      "thermal": ProcessInfo.processInfo.thermalState.rawValue,
       "marks": { lock.lock(); defer { lock.unlock() }; return marks }(),
-      "events": events,
+      "commits": commits,
     ]
     guard let json = try? JSONSerialization.data(withJSONObject: line),
       let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
