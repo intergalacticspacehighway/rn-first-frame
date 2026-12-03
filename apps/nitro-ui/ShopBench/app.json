@@ -1,0 +1,7 @@
+{
+  "name": "ShopBench",
+  "modules": [
+    "Modules/*",
+    "node_modules/nitro-ui-glass"
+  ]
+}

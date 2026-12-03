@@ -1,0 +1,700 @@
+diff --git a/private/helloworld/App.tsx b/private/helloworld/App.tsx
+index 19c0a8358ff..562be63039d 100644
+--- a/private/helloworld/App.tsx
++++ b/private/helloworld/App.tsx
+@@ -1,58 +1,271 @@
+-/**
+- * Copyright (c) Meta Platforms, Inc. and affiliates.
+- *
+- * This source code is licensed under the MIT license found in the
+- * LICENSE file in the root directory of this source tree.
+- *
+- * @format
+- */
+-
++// Launch benchmark app, React Native version. Same screen as the NitroUI version (nitro/ShopBench/src/App.tsx).
+ import * as React from 'react';
+-import {useState} from 'react';
+-import {
+-  type SafeAreaInsets,
+-  ScrollView,
+-  StatusBar,
+-  StyleSheet,
+-  Text,
+-  View,
+-  useColorScheme,
+-} from 'react-native';
+-
+-function App(): React.ReactNode {
+-  const isDarkMode = useColorScheme() === 'dark';
+-  const [insets, setInsets] = useState<SafeAreaInsets | null>(null);
+-
+-  return (
+-    <View
+-      style={
+-        insets && {
+-          paddingTop: insets.top,
+-          paddingRight: insets.right,
+-          paddingBottom: insets.bottom,
+-          paddingLeft: insets.left,
+-        }
+-      }
+-      experimental_onSafeAreaInsetsChange={event =>
+-        setInsets(event.nativeEvent.insets)
+-      }>
+-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
+-      <ScrollView contentInsetAdjustmentBehavior="automatic">
+-        <View>
+-          <Text style={[styles.title, {color: isDarkMode ? 'white' : 'black'}]}>
+-            Hello, World!
++import {ScrollView, StyleSheet, Text, View} from 'react-native';
++import {CATEGORIES, RESTAURANTS, TABS, type Restaurant} from './data';
++
++const TOP = 62; // fixed safe-area values so both apps lay out the same screen
++const BOTTOM = 34;
++
++function Header() {
++  return (
++    <View style={s.header}>
++      <View style={s.flex}>
++        <Text style={s.caption}>Deliver to</Text>
++        <Text style={s.address}>Home · 221B Baker Street ▾</Text>
++      </View>
++      <View style={s.avatar}>
++        <Text style={s.avatarText}>JD</Text>
++      </View>
++    </View>
++  );
++}
++
++function SearchBar() {
++  return (
++    <View style={s.search}>
++      <Text style={s.searchIcon}>🔍</Text>
++      <Text style={s.searchText}>Search restaurants or dishes</Text>
++    </View>
++  );
++}
++
++function Categories() {
++  return (
++    <ScrollView
++      horizontal
++      showsHorizontalScrollIndicator={false}
++      contentContainerStyle={s.categories}>
++      {CATEGORIES.map(c => (
++        <View key={c.id} style={s.category}>
++          <View style={[s.categoryIcon, {backgroundColor: c.tint}]}>
++            <Text style={s.categoryEmoji}>{c.emoji}</Text>
++          </View>
++          <Text style={s.categoryLabel}>{c.label}</Text>
++        </View>
++      ))}
++    </ScrollView>
++  );
++}
++
++function Promo() {
++  return (
++    <View style={s.promo}>
++      <View style={s.flex}>
++        <Text style={s.promoTitle}>50% off your first 3 orders</Text>
++        <Text style={s.promoBody}>Use code HELLO50 at checkout. Up to $15 per order.</Text>
++        <View style={s.promoButton}>
++          <Text style={s.promoButtonText}>Order now</Text>
++        </View>
++      </View>
++      <Text style={s.promoEmoji}>🛵</Text>
++    </View>
++  );
++}
++
++function SectionHeader({title}: {title: string}) {
++  return (
++    <View style={s.sectionHeader}>
++      <Text style={s.sectionTitle}>{title}</Text>
++      <Text style={s.seeAll}>See all</Text>
++    </View>
++  );
++}
++
++function RestaurantCard({r}: {r: Restaurant}) {
++  return (
++    <View style={s.card}>
++      <View style={[s.cardImage, {backgroundColor: r.tint}]}>
++        <Text style={s.cardEmoji}>{r.emoji}</Text>
++        {r.promo != null ? (
++          <View style={s.badge}>
++            <Text style={s.badgeText}>{r.promo}</Text>
++          </View>
++        ) : null}
++        <View style={s.heart}>
++          <Text style={s.heartText}>♡</Text>
++        </View>
++      </View>
++      <View style={s.cardBody}>
++        <View style={s.row}>
++          <Text style={s.cardName} numberOfLines={1}>
++            {r.name}
+           </Text>
++          <View style={s.rating}>
++            <Text style={s.ratingText}>★ {r.rating}</Text>
++          </View>
++        </View>
++        <Text style={s.cardMeta}>
++          {r.cuisine} · {r.price} · {r.reviews} ratings
++        </Text>
++        <View style={s.row}>
++          <Text style={s.cardMeta}>
++            {r.eta} · {r.distance}
++          </Text>
++          {r.freeDelivery ? (
++            <View style={s.free}>
++              <Text style={s.freeText}>Free delivery</Text>
++            </View>
++          ) : null}
++        </View>
++      </View>
++    </View>
++  );
++}
++
++function TabBar() {
++  return (
++    <View style={s.tabBar}>
++      {TABS.map((t, i) => (
++        <View key={t.id} style={s.tab}>
++          <Text style={s.tabEmoji}>{t.emoji}</Text>
++          <Text style={[s.tabLabel, i === 0 && s.tabLabelActive]}>{t.label}</Text>
+         </View>
++      ))}
++    </View>
++  );
++}
++
++export default function App(): React.JSX.Element {
++  return (
++    <View style={s.root}>
++      <ScrollView style={s.flex} contentContainerStyle={s.content}>
++        <Header />
++        <SearchBar />
++        <Categories />
++        <Promo />
++        <SectionHeader title="Popular near you" />
++        {RESTAURANTS.map(r => (
++          <RestaurantCard key={r.id} r={r} />
++        ))}
+       </ScrollView>
++      <TabBar />
+     </View>
+   );
+ }
+ 
+-const styles = StyleSheet.create({
+-  title: {
+-    fontSize: 24,
+-    fontWeight: '600',
++const s = StyleSheet.create({
++  root: {flex: 1, backgroundColor: '#FFFFFF'},
++  flex: {flex: 1},
++  content: {paddingTop: TOP, paddingBottom: 84 + BOTTOM},
++  header: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12},
++  caption: {fontSize: 13, color: '#6B6B6B'},
++  address: {fontSize: 17, fontWeight: '600', color: '#111111', marginTop: 2},
++  avatar: {
++    width: 40,
++    height: 40,
++    borderRadius: 20,
++    backgroundColor: '#FF5A3C',
++    justifyContent: 'center',
++    alignItems: 'center',
++  },
++  avatarText: {color: '#FFFFFF', fontWeight: '700', fontSize: 15},
++  search: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    marginHorizontal: 16,
++    paddingHorizontal: 14,
++    height: 44,
++    borderRadius: 12,
++    backgroundColor: '#F2F2F4',
++  },
++  searchIcon: {fontSize: 15, marginRight: 8},
++  searchText: {fontSize: 15, color: '#8A8A8E'},
++  categories: {paddingHorizontal: 12, paddingVertical: 16},
++  category: {alignItems: 'center', width: 72},
++  categoryIcon: {
++    width: 56,
++    height: 56,
++    borderRadius: 28,
++    justifyContent: 'center',
++    alignItems: 'center',
++  },
++  categoryEmoji: {fontSize: 26},
++  categoryLabel: {fontSize: 12, color: '#333333', marginTop: 6},
++  promo: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    marginHorizontal: 16,
++    padding: 16,
++    borderRadius: 16,
++    backgroundColor: '#1F2A44',
++  },
++  promoTitle: {fontSize: 18, fontWeight: '700', color: '#FFFFFF'},
++  promoBody: {fontSize: 13, color: '#C9D1E3', marginTop: 4},
++  promoButton: {
++    alignSelf: 'flex-start',
++    marginTop: 12,
++    paddingHorizontal: 14,
++    paddingVertical: 8,
++    borderRadius: 18,
++    backgroundColor: '#FFD166',
+   },
++  promoButtonText: {fontSize: 14, fontWeight: '600', color: '#1F2A44'},
++  promoEmoji: {fontSize: 48, marginLeft: 12},
++  sectionHeader: {
++    flexDirection: 'row',
++    justifyContent: 'space-between',
++    alignItems: 'center',
++    paddingHorizontal: 16,
++    paddingTop: 24,
++    paddingBottom: 8,
++  },
++  sectionTitle: {fontSize: 20, fontWeight: '700', color: '#111111'},
++  seeAll: {fontSize: 15, color: '#FF5A3C'},
++  card: {
++    marginHorizontal: 16,
++    marginTop: 12,
++    borderRadius: 16,
++    backgroundColor: '#FFFFFF',
++    borderWidth: 1,
++    borderColor: '#ECECEC',
++    overflow: 'hidden',
++  },
++  cardImage: {height: 150, justifyContent: 'center', alignItems: 'center'},
++  cardEmoji: {fontSize: 64},
++  badge: {
++    position: 'absolute',
++    top: 12,
++    left: 12,
++    paddingHorizontal: 10,
++    paddingVertical: 5,
++    borderRadius: 12,
++    backgroundColor: '#FFFFFF',
++  },
++  badgeText: {fontSize: 12, fontWeight: '700', color: '#E63946'},
++  heart: {
++    position: 'absolute',
++    top: 10,
++    right: 10,
++    width: 34,
++    height: 34,
++    borderRadius: 17,
++    backgroundColor: '#FFFFFF',
++    justifyContent: 'center',
++    alignItems: 'center',
++  },
++  heartText: {fontSize: 18, color: '#111111'},
++  cardBody: {padding: 12},
++  row: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
++  cardName: {flex: 1, fontSize: 17, fontWeight: '600', color: '#111111', marginRight: 8},
++  rating: {paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: '#EEF7EE'},
++  ratingText: {fontSize: 13, fontWeight: '600', color: '#1E7B34'},
++  cardMeta: {fontSize: 13, color: '#6B6B6B', marginTop: 4},
++  free: {paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: '#FFF1EC', marginTop: 4},
++  freeText: {fontSize: 12, fontWeight: '600', color: '#FF5A3C'},
++  tabBar: {
++    position: 'absolute',
++    left: 0,
++    right: 0,
++    bottom: 0,
++    height: 50 + BOTTOM,
++    paddingBottom: BOTTOM,
++    flexDirection: 'row',
++    backgroundColor: '#FAFAFA',
++    borderTopWidth: 1,
++    borderTopColor: '#E5E5E5',
++  },
++  tab: {flex: 1, alignItems: 'center', justifyContent: 'center'},
++  tabEmoji: {fontSize: 20},
++  tabLabel: {fontSize: 11, color: '#8A8A8E', marginTop: 2},
++  tabLabelActive: {color: '#FF5A3C', fontWeight: '600'},
+ });
+-
+-export default App;
+diff --git a/private/helloworld/ios/HelloWorld/AppDelegate.swift b/private/helloworld/ios/HelloWorld/AppDelegate.swift
+index 1ed6ab1c973..ed025c59739 100644
+--- a/private/helloworld/ios/HelloWorld/AppDelegate.swift
++++ b/private/helloworld/ios/HelloWorld/AppDelegate.swift
+@@ -5,14 +5,238 @@
+  * LICENSE file in the root directory of this source tree.
+  */
+ 
++import React
++import ReactAppDependencyProvider
++import React_RCTAppDelegate
+ import UIKit
+ 
++/// Launch benchmark: milliseconds since the process started.
++func benchMsSinceStart() -> Double {
++  var info = kinfo_proc()
++  var size = MemoryLayout<kinfo_proc>.stride
++  var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
++  sysctl(&mib, 4, &info, &size, nil, 0)
++  let start = Double(info.kp_proc.p_starttime.tv_sec) * 1000 + Double(info.kp_proc.p_starttime.tv_usec) / 1000
++  var now = timeval()
++  gettimeofday(&now, nil)
++  return Double(now.tv_sec) * 1000 + Double(now.tv_usec) / 1000 - start
++}
++
++let benchEnv = ProcessInfo.processInfo.environment
++
++/// The factory delegate, shared so that the app delegate can start React Native before the scene connects.
++class BenchFactoryDelegate: RCTDefaultReactNativeFactoryDelegate {
++  override func bundleURL() -> URL? {
++    #if DEBUG
++    RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")
++    #else
++    Bundle.main.url(forResource: "main", withExtension: "jsbundle")
++    #endif
++  }
++}
++
++enum Bench {
++  static var factoryDelegate: BenchFactoryDelegate?
++  static var factory: RCTReactNativeFactory?
++  /// "early" mode: the root view, created and started in didFinishLaunching.
++  static var earlyRootView: UIView?
++
++  /// Creates the root view (and the React Native host), and optionally starts the surface:
++  /// the JavaScript thread then loads the bundle and renders while UIKit connects the scene.
++  static func startEarly(startSurface: Bool) {
++    let factory = makeFactory()
++    let rootView = factory.rootViewFactory.view(withModuleName: "HelloWorld", initialProperties: nil)
++    earlyRootView = rootView
++    if startSurface {
++      surface(of: rootView)?.perform(NSSelectorFromString("start"))
++    }
++    BenchProbe.mark("rnEarlyStarted")
++  }
++
++  static func surface(of rootView: UIView?) -> NSObject? {
++    (rootView as? RCTSurfaceHostingView)?.surface as? NSObject
++  }
++
++  /// Runs `block` once, on the main run loop, right before Core Animation commits the next frame.
++  static func beforeNextCommit(_ block: @escaping () -> Void) {
++    var observer: CFRunLoopObserver?
++    // Order 1_999_000: before Core Animation's commit observer (2_000_000).
++    observer = CFRunLoopObserverCreateWithHandler(
++      kCFAllocatorDefault, CFRunLoopActivity.beforeWaiting.rawValue, false, 1_999_000
++    ) { _, _ in
++      block()
++      if let observer { CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes) }
++    }
++    CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
++  }
++
++  static func makeFactory() -> RCTReactNativeFactory {
++    if let factory { return factory }
++    let delegate = BenchFactoryDelegate()
++    delegate.dependencyProvider = RCTAppDependencyProvider()
++    let factory = RCTReactNativeFactory(delegate: delegate)
++    factoryDelegate = delegate
++    Bench.factory = factory
++    return factory
++  }
++}
++
+ @main
+ class AppDelegate: UIResponder, UIApplicationDelegate {
++  override init() {
++    BenchProbe.install()
++    super.init()
++    if benchEnv["BENCH_RN_MODE"] == "earliest" {
++      // Before UIKit's launch work: the JavaScript thread starts as soon as possible.
++      Bench.startEarly(startSurface: true)
++    }
++  }
++
+   func application(
+     _ application: UIApplication,
+     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+   ) -> Bool {
+-    true
++    if benchEnv["BENCH_RN_MODE"] == "early" || benchEnv["BENCH_RN_MODE"] == "earlymain" {
++      // "earlymain" renders on the main thread later (startSynchronously); "early" starts now.
++      Bench.startEarly(startSurface: benchEnv["BENCH_RN_MODE"] == "early")
++    }
++    if benchEnv["BENCH_PREWARM"] == "1" {
++      // Start the React Native host now: the JavaScript thread loads the bundle
++      // while UIKit connects the scene.
++      let factory = Bench.makeFactory()
++      // devMenuConfiguration is nil in Release, which the Swift signature does not allow,
++      // so call the method like startReactNative does, through the Objective-C runtime.
++      let selector = NSSelectorFromString("initializeReactHostWithLaunchOptions:bundleConfiguration:devMenuConfiguration:")
++      typealias Initialize = @convention(c) (AnyObject, Selector, AnyObject?, AnyObject?, AnyObject?) -> Void
++      let initialize = unsafeBitCast(factory.rootViewFactory.method(for: selector), to: Initialize.self)
++      initialize(factory.rootViewFactory, selector, nil, factory.bundleConfiguration, factory.devMenuConfiguration)
++      NSLog("BENCH prewarm done at %.1f ms", benchMsSinceStart())
++    }
++    return true
++  }
++}
++
++// MARK: - Launch benchmark probe (identical copy in both apps)
++// After each Core Animation commit on the main run loop, it counts the views in the app's windows
++// and logs every change with its time since process start. After 4 s it appends one JSON line
++// to Documents/bench.jsonl. Install it from the app delegate's init, before any frame.
++enum BenchProbe {
++  private static var startMs = 0.0
++  private static var events: [[Double]] = []
++  private static var marks: [String: Double] = [:]
++  private static var lastCount = -1
++  private static var observer: CFRunLoopObserver?
++
++  private static func wallMs() -> Double {
++    var now = timeval()
++    gettimeofday(&now, nil)
++    return Double(now.tv_sec) * 1000 + Double(now.tv_usec) / 1000
++  }
++
++  private static func sinceStart() -> Double { wallMs() - startMs }
++
++  private static func countViews(_ view: UIView) -> Int {
++    var n = 1
++    for sub in view.subviews where !sub.isHidden && sub.alpha > 0.01 {
++      n += countViews(sub)
++    }
++    return n
++  }
++
++  private static func countAllWindows() -> Int {
++    var n = 0
++    for scene in UIApplication.shared.connectedScenes {
++      guard let windowScene = scene as? UIWindowScene else { continue }
++      for window in windowScene.windows where !window.isHidden {
++        n += countViews(window)
++      }
++    }
++    return n
++  }
++
++  private static let lock = NSLock()
++
++  /// Records the first time `name` happens. Thread-safe.
++  static func mark(_ name: String) {
++    let t = sinceStart()
++    lock.lock()
++    if marks[name] == nil { marks[name] = t }
++    lock.unlock()
++  }
++
++  static func install() {
++    var info = kinfo_proc()
++    var size = MemoryLayout<kinfo_proc>.stride
++    var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
++    sysctl(&mib, 4, &info, &size, nil, 0)
++    startMs = Double(info.kp_proc.p_starttime.tv_sec) * 1000 + Double(info.kp_proc.p_starttime.tv_usec) / 1000
++    mark("probeLoaded")
++
++    // Order 2000500: after Core Animation's commit observer (2000000), so we see what was just committed.
++    let activities = CFRunLoopActivity.beforeWaiting.rawValue | CFRunLoopActivity.exit.rawValue
++    observer = CFRunLoopObserverCreateWithHandler(kCFAllocatorDefault, activities, true, 2_000_500) { _, _ in
++      let n = countAllWindows()
++      if n != lastCount {
++        lastCount = n
++        events.append([(sinceStart() * 100).rounded() / 100, Double(n)])
++      }
++    }
++    CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
++
++    let center = NotificationCenter.default
++    center.addObserver(forName: UIApplication.didFinishLaunchingNotification, object: nil, queue: nil) { _ in
++      mark("didFinishLaunching")
++    }
++    center.addObserver(forName: UIScene.willConnectNotification, object: nil, queue: nil) { _ in
++      mark("sceneWillConnect")
++    }
++    center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { _ in
++      mark("didBecomeActive")
++    }
++    // React Native only: posted on the JavaScript thread right after the bundle has run.
++    center.addObserver(forName: Notification.Name("RCTInstanceDidLoadBundle"), object: nil, queue: nil) { _ in
++      mark("rnBundleLoaded")
++    }
++    DispatchQueue.main.asyncAfter(deadline: .now() + 4) { flush() }
++  }
++
++  /// Sorted distinct `contentsScale` values of React Native text layers (checks that text is not drawn at 1x).
++  private static func textScales() -> [Double] {
++    var scales = Set<Double>()
++    func visit(_ view: UIView) {
++      if NSStringFromClass(type(of: view)).contains("ParagraphTextView"), view.layer.contents != nil {
++        scales.insert(Double(view.layer.contentsScale))
++      }
++      view.subviews.forEach(visit)
++    }
++    for scene in UIApplication.shared.connectedScenes {
++      (scene as? UIWindowScene)?.windows.forEach(visit)
++    }
++    return scales.sorted()
++  }
++
++  private static func flush() {
++    if let observer { CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes) }
++    observer = nil
++    let line: [String: Any] = [
++      "label": ProcessInfo.processInfo.environment["BENCH_LABEL"] ?? "",
++      "final": countAllWindows(),
++      "textScales": textScales(),
++      "marks": { lock.lock(); defer { lock.unlock() }; return marks }(),
++      "events": events,
++    ]
++    guard let json = try? JSONSerialization.data(withJSONObject: line),
++      let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
++    else { return }
++    let url = dir.appendingPathComponent("bench.jsonl")
++    if !FileManager.default.fileExists(atPath: url.path) {
++      FileManager.default.createFile(atPath: url.path, contents: nil)
++    }
++    if let handle = try? FileHandle(forWritingTo: url) {
++      handle.seekToEndOfFile()
++      handle.write(json)
++      handle.write(Data("\n".utf8))
++      try? handle.close()
++    }
+   }
+ }
+diff --git a/private/helloworld/ios/HelloWorld/Info.plist b/private/helloworld/ios/HelloWorld/Info.plist
+index 032a0c493ca..b6b16303c03 100644
+--- a/private/helloworld/ios/HelloWorld/Info.plist
++++ b/private/helloworld/ios/HelloWorld/Info.plist
+@@ -26,7 +26,6 @@
+ 	<true/>
+ 	<key>NSAppTransportSecurity</key>
+ 	<dict>
+-	  <!-- Do not change NSAllowsArbitraryLoads to true, or you will risk app rejection! -->
+ 		<key>NSAllowsArbitraryLoads</key>
+ 		<false/>
+ 		<key>NSAllowsLocalNetworking</key>
+@@ -34,6 +33,10 @@
+ 	</dict>
+ 	<key>NSLocationWhenInUseUsageDescription</key>
+ 	<string></string>
++	<key>RCTNewArchEnabled</key>
++	<true/>
++	<key>RCTUseAssetCatalog</key>
++	<true/>
+ 	<key>UIApplicationSceneManifest</key>
+ 	<dict>
+ 		<key>UISceneConfigurations</key>
+@@ -49,10 +52,8 @@
+ 			</array>
+ 		</dict>
+ 	</dict>
+-	<key>RCTUseAssetCatalog</key>
+-	<true/>
+-	<key>UILaunchStoryboardName</key>
+-	<string>LaunchScreen</string>
++	<key>UILaunchScreen</key>
++	<dict/>
+ 	<key>UIRequiredDeviceCapabilities</key>
+ 	<array>
+ 		<string>arm64</string>
+diff --git a/private/helloworld/ios/HelloWorld/SceneDelegate.swift b/private/helloworld/ios/HelloWorld/SceneDelegate.swift
+index d210beb37d5..fb285b2aee5 100644
+--- a/private/helloworld/ios/HelloWorld/SceneDelegate.swift
++++ b/private/helloworld/ios/HelloWorld/SceneDelegate.swift
+@@ -10,9 +10,8 @@ import ReactAppDependencyProvider
+ import React_RCTAppDelegate
+ import UIKit
+ 
+-class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate {
++class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+   var window: UIWindow?
+-  var reactNativeFactory: RCTReactNativeFactory?
+ 
+   func scene(
+     _ scene: UIScene,
+@@ -22,17 +21,60 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
+     guard let windowScene = scene as? UIWindowScene else {
+       return
+     }
++    let tEnter = benchMsSinceStart()
++    BenchProbe.mark("rnSceneDelegateStart")
+ 
+-    dependencyProvider = RCTAppDependencyProvider()
+-    reactNativeFactory = RCTReactNativeFactory(delegate: self)
++    let factory = Bench.makeFactory()
+     window = UIWindow(windowScene: windowScene)
+ 
+-    reactNativeFactory?.startReactNative(
+-      withModuleName: "HelloWorld",
+-      in: window,
+-      connectionOptions: connectionOptions
+-    )
++    if let rootView = Bench.earlyRootView {
++      let rootViewController = UIViewController()
++      rootViewController.view = rootView
++      window?.rootViewController = rootViewController
++      window?.makeKeyAndVisible()
++    } else {
++      factory.startReactNative(
++        withModuleName: "HelloWorld",
++        in: window,
++        connectionOptions: connectionOptions
++      )
++    }
++    let tStarted = benchMsSinceStart()
++    BenchProbe.mark("rnStartReactNativeDone")
+ 
++    // Launch benchmark: how the first frame is produced.
++    //   async (default): React Native renders later on the JavaScript thread.
++    //   wait: start the surface now and block until the JavaScript thread has committed.
++    //   main: render and mount the first frame on this (main) thread.
++    let mode = benchEnv["BENCH_RN_MODE"] ?? "async"
++    // RCTFabricSurface is not visible from Swift, so call it through the Objective-C runtime.
++    if let surface = (window?.rootViewController?.view as? RCTSurfaceHostingView)?.surface as? NSObject {
++      switch mode {
++      case "wait":
++        surface.perform(NSSelectorFromString("start"))
++        let selector = NSSelectorFromString("synchronouslyWaitFor:")
++        typealias WaitFor = @convention(c) (AnyObject, Selector, Double) -> Bool
++        let waitFor = unsafeBitCast(surface.method(for: selector), to: WaitFor.self)
++        let ok = waitFor(surface, selector, Double(benchEnv["BENCH_WAIT_TIMEOUT"] ?? "5") ?? 5)
++        NSLog("BENCH wait returned %d", ok ? 1 : 0)
++      case "main", "earlymain":
++        surface.perform(NSSelectorFromString("startSynchronously"))
++      case "overlap", "early", "earliest":
++        // The JavaScript thread renders while UIKit finishes connecting the scene.
++        // Right before the first frame is committed, wait for that render and mount it.
++        if mode == "overlap" { surface.perform(NSSelectorFromString("start")) }
++        Bench.beforeNextCommit {
++          surface.perform(NSSelectorFromString("mountFirstRenderSynchronously"))
++          BenchProbe.mark("rnFirstMountDone")
++        }
++      default:
++        break
++      }
++    }
++    BenchProbe.mark("rnSceneDelegateEnd")
++    NSLog(
++      "BENCH mode=%@ willConnect=%.1f startReactNative=%.1f firstRenderDone=%.1f",
++      mode, tEnter, tStarted, benchMsSinceStart())
+   }
+ 
+   func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+@@ -42,12 +84,4 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
+   func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+     RCTLinkingManager.scene(scene, continue: userActivity)
+   }
+-
+-  override func bundleURL() -> URL? {
+-    #if DEBUG
+-    RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")
+-    #else
+-    Bundle.main.url(forResource: "main", withExtension: "jsbundle")
+-    #endif
+-  }
+ }
